@@ -50,7 +50,7 @@ export function Navbar() {
               Chaatbot
             </span>
             <span className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] text-[#216142] sm:block">
-              Safe ordering over MCP
+              Safe food ordering
             </span>
           </div>
         </Link>

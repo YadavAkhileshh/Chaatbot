@@ -24,7 +24,7 @@ import {
   API_BASE,
   apiFetch,
   createDemoToken,
-  formatAllergen,
+  formatAllergenText,
   getToken,
   readSseStream,
   type CartData,
@@ -359,19 +359,30 @@ export default function Home() {
             <h1 className="font-heading text-2xl font-bold tracking-tight text-[#231F1C]">
               Chat with Chaatbot
             </h1>
-            <p className="text-xs text-[#5E544B]">
+            <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[#E8DEC9] bg-[#FAF5EC] px-2.5 py-0.5 text-xs font-medium text-[#231F1C]">
               {profile ? (
                 <>
-                  {profile.diet.toUpperCase()} •{" "}
-                  {profile.allergens.length
-                    ? `No ${profile.allergens.map(formatAllergen).join(", ")}`
-                    : "No allergens"}{" "}
-                  • {profile.city} • Budget ₹{profile.budget}
+                  <span>
+                    Ordering as{" "}
+                    <strong>
+                      {profile.diet === "veg"
+                        ? "vegetarian"
+                        : profile.diet === "nonveg"
+                          ? "non-veg"
+                          : profile.diet}
+                    </strong>
+                    , <strong>{formatAllergenText(profile.allergens)}</strong>, {profile.city} (₹{profile.budget})
+                  </span>
                 </>
               ) : (
-                "Demo diner: Veg, no Peanut, Bengaluru (or sign up for your own profile)"
+                <span>
+                  Demo profile: <strong>vegetarian</strong>, <strong>no peanuts</strong>, Bengaluru (₹500)
+                </span>
               )}
-            </p>
+              <Link href="/profile" className="font-semibold text-[#C43E22] underline">
+                Change
+              </Link>
+            </div>
           </div>
           <div className="flex items-center gap-1.5">
             <Link
@@ -436,13 +447,13 @@ export default function Home() {
           {messages.length === 0 && (
             <div className="py-6">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE0D1] bg-[#EDF6F0] px-3 py-1 text-xs font-semibold text-[#216142]">
-                <Sparkles className="h-3.5 w-3.5" /> Guardrails enforced in code, not just prompts
+                <Sparkles className="h-3.5 w-3.5" /> Allergy, diet &amp; budget checked before you order
               </div>
               <h2 className="mt-4 font-heading text-4xl font-bold tracking-tight text-[#231F1C] md:text-[42px]">
-                What sounds good today?
+                Order food that respects your allergies
               </h2>
               <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#5E544B]">
-                Ask in English or Hinglish. Chaatbot checks menus via MCP, verifies your diet and allergies in code, and waits for your yes before placing an order.
+                Ask in English or Hinglish. You see every safety check on your receipt, and nothing is placed until you say yes.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {IDEAS.map((idea) => (

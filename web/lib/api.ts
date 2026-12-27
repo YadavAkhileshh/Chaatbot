@@ -181,6 +181,21 @@ export function formatAllergen(a: string): string {
   return a.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const PLURAL_ALLERGEN: Record<string, string> = {
+  peanut: "peanuts",
+  tree_nut: "tree nuts",
+  egg: "eggs",
+  dairy: "dairy",
+  gluten: "gluten",
+  soy: "soy",
+  shellfish: "shellfish",
+};
+
+export function formatAllergenText(allergens: string[]): string {
+  if (!allergens.length) return "no allergens";
+  return `no ${allergens.map((a) => PLURAL_ALLERGEN[a] || a.replaceAll("_", " ")).join(", ")}`;
+}
+
 /** Minimal SSE reader for POST streaming endpoints (EventSource only supports GET). */
 export async function readSseStream(
   res: Response,
