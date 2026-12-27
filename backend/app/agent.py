@@ -757,29 +757,79 @@ def reset_chat(cred: HTTPAuthorizationCredentials = Depends(bearer)):
     return {"ok": True}
 
 
-@router.post("/api/voice/transcribe", dependencies=[Depends(rate_limit("voice", 15, 60))])
+async def _transcribe_with_groq(data: bytes, filename: str, mime: str) -> str:
+    api_key = (os.getenv("GROQ_API_KEY") or GROQ_API_KEY).strip()
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY not configured")
+    async with httpx2.AsyncClient(timeout=30) as client:
+        res = await client.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            files={"file": (filename, data, mime)},
+            data={
+                "model": "whisper-large-v3-turbo",
+                "response_format": "json",
+                "temperature": "0",
+                "prompt": "Indian food delivery order in English or Hinglish. Common words: dosa, biryani, pav bhaji, pani puri, paneer, chole bhature, fried rice, spicy, veg, jain, peanut, rupees, under 300.",
+            },
+        )
+        if res.status_code >= 400:
+            raise RuntimeError(f"Groq Whisper HTTP {res.status_code}")
+        return (res.json().get("text") or "").strip()
+
+
+@router.post("/api/voice/transcribe", dependencies=[Depends(rate_limit("voice", 20, 60))])
 async def transcribe_voice(
     audio: UploadFile = File(...),
     user=Depends(current_user),
 ):
-    """Server-side audio transcription fallback via Gemini (works in browsers where Web Speech fails)."""
+    """Transcribe voice using Groq Whisper v3 Turbo first, falling back to Gemini audio."""
     data = await audio.read()
     if not data:
         raise HTTPException(400, "Empty audio file")
+    if len(data) < 1200:
+        return {"text": "", "provider": "none"}
     if len(data) > 5 * 1024 * 1024:
         raise HTTPException(400, "Audio file too large (max 5 MB)")
     raw_mime = (audio.content_type or "audio/webm").split(";")[0].strip().lower()
     if raw_mime not in ALLOWED_AUDIO_MIMES:
         raise HTTPException(400, "Unsupported audio format")
-    mime = raw_mime
+
+    ext_map = {
+        "audio/webm": "webm",
+        "audio/ogg": "ogg",
+        "audio/mp4": "m4a",
+        "audio/mpeg": "mp3",
+        "audio/mp3": "mp3",
+        "audio/wav": "wav",
+        "audio/x-wav": "wav",
+        "audio/aac": "aac",
+    }
+    filename = f"voice.{ext_map.get(raw_mime, 'webm')}"
+
+    # 1. Try Groq Whisper Large v3 Turbo first (best for English + Hinglish)
+    if (os.getenv("GROQ_API_KEY") or GROQ_API_KEY).strip():
+        try:
+            text = await _transcribe_with_groq(data, filename, raw_mime)
+            return {"text": clean_reply(text), "provider": "groq-whisper"}
+        except Exception:
+            pass
+
+    # 2. Fallback to Gemini audio transcription with anti-hallucination instruction
     try:
         response = await get_llm().aio.models.generate_content(
             model=MODEL,
             contents=[
-                types.Part.from_bytes(data=data, mime_type=mime),
-                types.Part(text="Transcribe this short food ordering request verbatim in English (or Roman Hinglish if spoken in Hindi). Return ONLY the transcript text, nothing else."),
+                types.Part.from_bytes(data=data, mime_type=raw_mime),
+                types.Part(
+                    text=(
+                        "Transcribe this short food ordering audio verbatim in English or Roman Hinglish. "
+                        "If there is only silence, background noise, or unclear sound, return an empty string. "
+                        "Never invent words. Return ONLY the transcript text."
+                    )
+                ),
             ],
         )
-        return {"text": (response.text or "").strip()}
+        return {"text": clean_reply((response.text or "").strip()), "provider": "gemini"}
     except errors.APIError as e:
         raise HTTPException(502, f"Transcription failed ({e.code})")

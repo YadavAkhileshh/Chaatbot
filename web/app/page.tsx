@@ -117,6 +117,11 @@ export default function Home() {
   const [activeEta, setActiveEta] = useState<number | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement>(null);
+  const msgSeqRef = useRef(0);
+  const nextId = (prefix: string) => {
+    msgSeqRef.current += 1;
+    return `${prefix}-${msgSeqRef.current}`;
+  };
 
   const ensureAuth = useCallback(async (): Promise<string> => {
     let auth = token || getToken();
@@ -195,7 +200,8 @@ export default function Home() {
   }, [activeOrderId, activeOrderStatus, token]);
 
   const voice = useVoice((transcript) => {
-    void send(transcript);
+    // Put transcript in the input box so the user can review/edit before sending (prevents misheard orders)
+    setInput(transcript);
   }, ensureAuth);
 
   async function refreshCart(auth: string, budgetCap?: number | null, etaCap?: number | null) {
@@ -220,8 +226,8 @@ export default function Home() {
     setInput("");
     setBusy(true);
 
-    const uid = `${Date.now()}-${Math.random()}`;
-    const genieId = `g-${Date.now()}-${Math.random()}`;
+    const uid = nextId("u");
+    const genieId = nextId("g");
     setMessages((old) => [...old, { id: uid, who: "you", text: message }]);
 
     try {
@@ -253,7 +259,7 @@ export default function Home() {
           const step = data as unknown as TraceStep;
           setMessages((old) => [
             ...old,
-            { id: `s-${Date.now()}-${Math.random()}`, who: "step", step },
+            { id: nextId("s"), who: "step", step },
           ]);
         } else if (event === "negotiation") {
           const items = (data.items as NegotiationOption[]) || [];
@@ -261,7 +267,7 @@ export default function Home() {
             setMessages((old) => [
               ...old,
               {
-                id: `n-${Date.now()}-${Math.random()}`,
+                id: nextId("n"),
                 who: "negotiation",
                 items,
                 reason: data.blocked_reason as string | undefined,
@@ -605,17 +611,23 @@ export default function Home() {
             disabled={busy || voice.transcribing}
             title={
               voice.listening
-                ? "Stop listening"
-                : "Speak your order (auto-falls back to Gemini audio if browser speech fails)"
+                ? "Tap to stop recording and transcribe"
+                : "Speak your order (powered by Whisper + Gemini fallback)"
             }
             className={`h-11 shrink-0 rounded-xl px-3 ${
-              voice.listening ? "border-[#C8321F] bg-[#FEECE9] text-[#C8321F]" : "bg-white"
+              voice.listening
+                ? "border-[#C43E22] bg-[#FCECE7] text-[#C43E22]"
+                : "border-[#E8DEC9] bg-white"
             }`}
           >
             {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            {voice.transcribing && <span className="ml-1 text-xs">…</span>}
-            {voice.listening && voice.mode === "server" && (
-              <span className="ml-1 text-xs font-semibold">Stop</span>
+            {voice.transcribing && (
+              <span className="ml-1.5 text-xs font-medium">Transcribing…</span>
+            )}
+            {voice.listening && (
+              <span className="ml-1.5 font-mono text-xs font-semibold">
+                Stop 0:{String(voice.seconds).padStart(2, "0")}
+              </span>
             )}
           </Button>
           <Input
