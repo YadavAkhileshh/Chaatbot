@@ -61,6 +61,28 @@ const ORDER_STAGES = [
   "DELIVERED",
 ];
 
+/** Defensive client-side markdown strip so raw * or ** never show up in chat. */
+function stripMarkdown(text: string): string {
+  return text
+    .split("\n")
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/^(?:[-*•]\s+)+/, "")
+        .replace(/^\d+\.\s+/, "")
+        .replaceAll("**", "")
+        .replaceAll("__", "")
+        .replaceAll("`", "")
+        .replaceAll("*", "")
+        .replace(/\s{2,}/g, " ")
+        .trim(),
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** Build a crisp spoken Safety Receipt reading ONLY checks that passed in code. */
 function buildSpokenReceipt(preview: CartData): string {
   const itemsText = preview.items
@@ -531,7 +553,7 @@ export default function Home() {
                     : "rounded-bl-sm border border-[#E8DEC9] bg-[#FAF5EC] text-[#231F1C]"
                 }`}
               >
-                {m.text}
+                {m.who === "genie" ? stripMarkdown(m.text) : m.text}
               </div>
             );
           })}

@@ -44,12 +44,9 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-30 border-b border-[#E8DEC9] bg-[#FAF5EC]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#C43E22] font-heading text-lg font-bold text-[#FFFCF7] shadow-xs">
-            C
-          </span>
+        <Link href="/" className="flex items-center">
           <div className="leading-tight">
-            <span className="block font-heading text-lg font-bold tracking-tight text-[#231F1C]">
+            <span className="block text-xl font-extrabold tracking-tight text-[#C43E22]">
               Chaatbot
             </span>
             <span className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] text-[#216142] sm:block">

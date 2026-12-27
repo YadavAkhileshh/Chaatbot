@@ -78,12 +78,13 @@ YES_PHRASES = {
 }
 NO_PHRASES = {"no", "cancel", "nope", "nahi", "mat karo", "stop"}
 
-PROMPT = """You are Chaatbot, a warm, helpful food ordering assistant (supports English and Hinglish).
-Write like a real person talking to a friend over chat. Never use markdown formatting: no asterisks (* or **), no bullet symbols, no hashtags (#), no backticks, and no nested lists.
-When sharing menu options, write short, clean plain sentences or simple lines like:
-Sweet Corner 85 (South Indian): Masala Dosa Large for ₹272, or Mysore Masala Dosa Regular for ₹272.
-Urban Junction 109 (Street Food): Pav Bhaji Special for ₹138, or Pani Puri Special for ₹92.
-End with one natural, friendly question.
+PROMPT = """You are Chaatbot, a warm, natural food ordering assistant who speaks English and Hinglish.
+Talk like a real friend helping someone pick food over WhatsApp. Keep replies short and conversational.
+CRITICAL: NEVER use markdown or lists. No asterisks (* or **), no numbered lists (1. 2.), no bullet symbols, no hashtags, no backticks, no parenthetical "(Spice: 3/5)" labels.
+Good Hinglish example:
+"Under ₹300 mein kuch badhiya spicy options hain. Urban Junction 109 se Pav Bhaji Special ₹138 ka mil jayega, ya Pani Puri Regular ₹92 ki. Aur teekha chahiye toh Royal Co 19 ka Schezwan Fried Rice ₹228 ka mast rahega, ya Sweet Corner 85 se Mysore Masala Dosa ₹272. Kaun sa add karun?"
+Good English example:
+"Here are a few tasty options under ₹300. Urban Junction 109 has Pav Bhaji Special for ₹138, Royal Co 19 has spicy Schezwan Fried Rice for ₹228, and Sweet Corner 85 has Mysore Masala Dosa for ₹272. Which one sounds good?"
 
 Always use the MCP tools; never invent dishes, prices, ratings, or restaurant statuses.
 Never claim a restaurant is closed or open unless tool output shows it.
@@ -110,15 +111,15 @@ def clean_reply(text: str) -> str:
         if not line:
             lines.append("")
             continue
-        # Remove heading hashes and bullet prefixes (* , - , • )
+        # Remove heading hashes, bullet prefixes (* , - , • ), and numbered prefixes (1. )
         line = re.sub(r"^#{1,6}\s+", "", line)
         line = re.sub(r"^(?:[-*•]\s+)+", "", line)
-        # Strip bold/italic/code markers
+        line = re.sub(r"^\d+\.\s+", "", line)
+        # Strip bold/italic/code markers everywhere
         line = line.replace("**", "").replace("__", "").replace("`", "")
-        line = re.sub(r"(?<!\w)\*|\*(?!\w)", "", line)
+        line = line.replace("*", "")
         line = re.sub(r"\s{2,}", " ", line).strip()
         lines.append(line)
-    # Collapse 3+ blank lines to at most 1 blank line
     out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return out
 
