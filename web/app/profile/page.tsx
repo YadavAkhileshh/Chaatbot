@@ -13,6 +13,7 @@ import {
   createDemoToken,
   formatAllergen,
   getToken,
+  isDemoSession,
   type City,
   type Diet,
   type OrderData,
@@ -31,6 +32,7 @@ export default function ProfilePage() {
   const [orders, setOrders] = useState<OrderData[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export default function ProfilePage() {
           window.dispatchEvent(new Event("twiggy-auth"));
         }
         setTokenState(auth);
+        setDemoMode(isDemoSession());
         const [p, o] = await Promise.all([
           apiFetch<UserProfile>("/api/me", { token: auth }),
           apiFetch<{ orders: OrderData[] }>("/api/orders", { token: auth }),
@@ -103,6 +106,15 @@ export default function ProfilePage() {
         <p className="mt-1 text-sm text-[#1F2A24]/65">
           Every MCP tool call and Chaatbot request enforces these rules on the server before touching your cart.
         </p>
+        {demoMode && (
+          <p className="mt-3 rounded-xl border border-[#E8DEC9] bg-[#FFF8EB] px-3.5 py-2 text-xs text-[#6B4E12]">
+            You are using a temporary guest session.{" "}
+            <Link href="/login" className="font-semibold underline hover:text-[#C43E22]">
+              Sign up for an account
+            </Link>{" "}
+            to keep your profile across devices and connect ChatGPT or Claude via OAuth.
+          </p>
+        )}
 
         <form onSubmit={handleSave} className="mt-6 space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
