@@ -39,7 +39,7 @@ const IDEAS = [
   "Something spicy under ₹300 in 30 minutes",
   "A light dinner under ₹350",
   "Kuch chatpata aur spicy order karo under 300",
-  "Order 10 paneer biryanis for the office",
+  "Order 10 Mysore Masala Dosas for the office",
 ];
 
 const STEP_LABELS: Record<string, string> = {
