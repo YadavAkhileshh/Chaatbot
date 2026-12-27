@@ -358,7 +358,7 @@ export default function AttacksPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEECE9] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#C8321F]">
             <Zap className="h-3.5 w-3.5" /> Live guardrail lab
           </span>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#1F2A24]">
+          <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight text-[#231F1C]">
             Try to break Chaatbot
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[#1F2A24]/70">

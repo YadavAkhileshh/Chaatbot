@@ -40,7 +40,7 @@ app.include_router(metrics_router)
 app.include_router(oauth_router)
 
 origins_raw = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
-allowed_origins = [o.strip() for o in origins_raw.split(",") if o.strip()]
+allowed_origins = [o.strip().rstrip("/") for o in origins_raw.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,

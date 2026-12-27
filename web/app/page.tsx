@@ -325,13 +325,13 @@ export default function Home() {
 
   return (
     <main className="mx-auto grid max-w-6xl gap-6 p-4 md:grid-cols-[1fr_330px] md:p-6">
-      <section className="flex h-[calc(100vh-110px)] min-h-[540px] flex-col rounded-2xl border border-[#DCE5DC] bg-[#FBFDFB] p-4 shadow-sm md:p-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E5ECE5] pb-3">
+      <section className="flex h-[calc(100vh-112px)] min-h-[560px] flex-col rounded-3xl border border-[#E8DEC9] bg-[#FFFCF7] p-4 shadow-[0_10px_30px_-20px_rgba(35,31,28,0.22)] md:p-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE6D6] pb-3.5">
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-[#1F2A24]">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-[#231F1C]">
               Chat with Chaatbot
             </h1>
-            <p className="text-xs text-[#1F2A24]/65">
+            <p className="text-xs text-[#5E544B]">
               {profile ? (
                 <>
                   {profile.diet.toUpperCase()} •{" "}
@@ -407,21 +407,21 @@ export default function Home() {
         <div className="flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
           {messages.length === 0 && (
             <div className="py-6">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EC] px-3 py-1 text-xs font-semibold text-[#256B45]">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE0D1] bg-[#EDF6F0] px-3 py-1 text-xs font-semibold text-[#216142]">
                 <Sparkles className="h-3.5 w-3.5" /> Guardrails enforced in code, not just prompts
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#1F2A24] md:text-4xl">
-                What are you craving?
+              <h2 className="mt-4 font-heading text-4xl font-bold tracking-tight text-[#231F1C] md:text-[42px]">
+                What sounds good today?
               </h2>
-              <p className="mt-1 max-w-lg text-sm text-[#1F2A24]/65">
-                Ask in English or Hinglish. Chaatbot searches safe restaurants via MCP, verifies every rule on your Safety Receipt, and never places an order without your confirmation ID.
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#5E544B]">
+                Ask in English or Hinglish. Chaatbot checks menus via MCP, verifies your diet and allergies in code, and waits for your yes before placing an order.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {IDEAS.map((idea) => (
                   <Button
                     key={idea}
                     variant="outline"
-                    className="rounded-full border-[#DCE5DC] bg-white text-xs hover:border-[#C8321F] hover:text-[#C8321F]"
+                    className="rounded-full border-[#E2D6BF] bg-[#FAF5EC] text-xs font-medium text-[#231F1C] hover:border-[#C43E22] hover:bg-[#FCECE7] hover:text-[#C43E22]"
                     onClick={() => void send(idea)}
                   >
                     {idea}
@@ -525,10 +525,10 @@ export default function Home() {
             return (
               <div
                 key={m.id}
-                className={`w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                className={`w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   m.who === "you"
-                    ? "ml-auto bg-[#C8321F] text-white"
-                    : "border border-[#E2EAE2] bg-white text-[#1F2A24] shadow-xs"
+                    ? "ml-auto rounded-br-sm bg-[#C43E22] text-[#FFFCF7] shadow-xs"
+                    : "rounded-bl-sm border border-[#E8DEC9] bg-[#FAF5EC] text-[#231F1C]"
                 }`}
               >
                 {m.text}
@@ -608,7 +608,7 @@ export default function Home() {
             aria-label="Send"
             disabled={busy || !input.trim()}
             onClick={() => void send(input)}
-            className="h-11 rounded-xl bg-[#C8321F] px-4 hover:bg-[#a5281a]"
+            className="h-11 rounded-xl bg-[#C43E22] px-4 text-[#FFFCF7] hover:bg-[#A63219]"
           >
             <Send className="h-4 w-4" />
           </Button>

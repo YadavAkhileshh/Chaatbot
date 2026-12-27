@@ -99,7 +99,7 @@ export default function ProfilePage() {
             Locked safety profile
           </span>
         </div>
-        <h1 className="text-2xl font-extrabold">Your dining preferences</h1>
+        <h1 className="font-heading text-2xl font-bold">Your dining preferences</h1>
         <p className="mt-1 text-sm text-[#1F2A24]/65">
           Every MCP tool call and Chaatbot request enforces these rules on the server before touching your cart.
         </p>

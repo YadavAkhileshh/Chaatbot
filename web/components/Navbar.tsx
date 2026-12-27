@@ -42,17 +42,17 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#DCE5DC] bg-[#F3F7F2]/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-[#E8DEC9] bg-[#FAF5EC]/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C8321F] text-sm font-black text-white shadow-sm">
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#C43E22] font-heading text-lg font-bold text-[#FFFCF7] shadow-xs">
             C
           </span>
           <div className="leading-tight">
-            <span className="block text-base font-extrabold tracking-tight text-[#C8321F]">
+            <span className="block font-heading text-lg font-bold tracking-tight text-[#231F1C]">
               Chaatbot
             </span>
-            <span className="hidden text-[10px] font-medium uppercase tracking-wider text-[#256B45] sm:block">
+            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] text-[#216142] sm:block">
               Safe ordering over MCP
             </span>
           </div>
@@ -68,8 +68,8 @@ export function Navbar() {
                 href={href}
                 className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
                   active
-                    ? "bg-[#1F2A24] text-white"
-                    : "text-[#1F2A24]/80 hover:bg-[#E4EDE4]"
+                    ? "bg-[#231F1C] text-[#FFFCF7] shadow-xs"
+                    : "text-[#231F1C]/75 hover:bg-[#EFE6D6]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -81,7 +81,7 @@ export function Navbar() {
           {signedIn && !demo ? (
             <button
               onClick={handleLogout}
-              className="ml-1 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DCE5DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#1F2A24] hover:bg-[#FEECE9] hover:text-[#C8321F] sm:text-sm"
+              className="ml-1 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8DEC9] bg-[#FFFCF7] px-3 py-1.5 text-xs font-semibold text-[#231F1C] hover:bg-[#FCECE7] hover:text-[#C43E22] sm:text-sm"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign out</span>
@@ -89,7 +89,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="ml-1 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#C8321F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#a5281a] sm:text-sm"
+              className="ml-1 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#C43E22] px-3.5 py-1.5 text-xs font-semibold text-[#FFFCF7] shadow-xs hover:bg-[#A63219] sm:text-sm"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{demo ? "Sign up" : "Log in"}</span>

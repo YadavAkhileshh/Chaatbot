@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from app.agent import extract_constraints
+from app.agent import clean_reply, extract_constraints
 from app.services.catalog import _negotiate
 from app.services.safety import (
     blocked_allergens,
@@ -162,3 +162,20 @@ def test_safety_receipt_checks():
     assert by_key["budget"]["passed"] is True
     assert by_key["eta"]["passed"] is True
     assert by_key["confirmation"]["passed"] is True
+
+
+def test_clean_reply_strips_markdown():
+    raw = (
+        "Here are some great light dinner options under ₹350:\n\n"
+        "*   **Sweet Corner 85** (South Indian)\n"
+        "    *   Masala Dosa (Large) – ₹272\n"
+        "*   **Urban Junction 109** (Street Food)\n"
+        "    *   Pav Bhaji (Special) – ₹138\n\n"
+        "Would you like to add any of these?"
+    )
+    cleaned = clean_reply(raw)
+    assert "*" not in cleaned
+    assert "`" not in cleaned
+    assert "Sweet Corner 85 (South Indian)" in cleaned
+    assert "Masala Dosa (Large) – ₹272" in cleaned
+    assert "Pav Bhaji (Special) – ₹138" in cleaned

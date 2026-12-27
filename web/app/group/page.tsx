@@ -48,7 +48,7 @@ export default function GroupCreatePage() {
         <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EC] px-3 py-1 text-xs font-bold text-[#256B45]">
           <Users className="h-3.5 w-3.5" /> One table, many eaters
         </div>
-        <h1 className="text-2xl font-extrabold text-[#1F2A24]">
+        <h1 className="font-heading text-2xl font-bold text-[#231F1C]">
           Start a shared group order
         </h1>
         <p className="mt-1 text-sm text-[#1F2A24]/65">

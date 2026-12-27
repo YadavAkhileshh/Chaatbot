@@ -14,10 +14,10 @@ export function SafetyReceipt({ cart, activeBudget, activeEta }: Props) {
   const allPassed = checks.length > 0 && checks.every((c) => c.passed);
 
   return (
-    <aside className="h-fit overflow-hidden rounded-2xl border border-[#DCE5DC] border-t-4 border-t-[#F2B02C] bg-white shadow-sm">
-      <div className="border-b border-dashed border-[#E3DCC9] bg-[#FFFDF7] px-5 py-4">
+    <aside className="h-fit overflow-hidden rounded-2xl border border-[#E8DEC9] border-t-4 border-t-[#D9911E] bg-[#FFFCF7] shadow-[0_8px_24px_-16px_rgba(35,31,28,0.22)]">
+      <div className="border-b border-dashed border-[#E2D4B8] bg-[#FFF8EB] px-5 py-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold tracking-tight text-[#1F2A24]">
+          <h2 className="font-heading text-xl font-bold tracking-tight text-[#231F1C]">
             Safety Receipt
           </h2>
           {cart.items.length > 0 && (
@@ -96,8 +96,8 @@ export function SafetyReceipt({ cart, activeBudget, activeEta }: Props) {
             )}
 
             {checks.length > 0 && (
-              <div className="mt-4 rounded-xl border border-[#DCE5DC] bg-[#F8FBF8] p-3">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#256B45]">
+              <div className="mt-4 rounded-xl border border-[#DCE6DC] bg-[#F3F8F3] p-3.5">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#216142]">
                   Guardrails checked by code
                 </p>
                 <ul className="space-y-1.5">

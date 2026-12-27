@@ -78,7 +78,7 @@ export default function MetricsPage() {
     <main className="mx-auto max-w-5xl px-4 py-8 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#1F2A24]">Metrics</h1>
+          <h1 className="font-heading text-2xl font-bold text-[#231F1C]">Metrics</h1>
           <p className="text-sm text-[#1F2A24]/65">
             Live counts from Postgres for MCP tool calls, latency, failures, and blocked unsafe actions.
           </p>

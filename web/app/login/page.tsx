@@ -93,7 +93,7 @@ export default function LoginPage() {
           </span>
         </div>
 
-        <h1 className="text-2xl font-extrabold text-[#1F2A24]">
+        <h1 className="font-heading text-2xl font-bold text-[#231F1C]">
           {mode === "login" ? "Welcome back" : "Create your dining profile"}
         </h1>
         <p className="mt-1 text-sm text-[#1F2A24]/65">
