@@ -43,10 +43,10 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E8DEC9] bg-[#FAF5EC]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-6">
-        <Link href="/" className="flex items-center">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 md:px-6 md:py-3">
+        <Link href="/" className="flex shrink-0 items-center">
           <div className="leading-tight">
-            <span className="block text-xl font-extrabold tracking-tight text-[#C43E22]">
+            <span className="block text-lg font-extrabold tracking-tight text-[#C43E22] sm:text-xl">
               Chaatbot
             </span>
             <span className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] text-[#216142] sm:block">
@@ -55,7 +55,7 @@ export function Navbar() {
           </div>
         </Link>
 
-        <nav className="flex items-center gap-1 overflow-x-auto">
+        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active =
               href === "/" ? pathname === "/" : pathname?.startsWith(href);
@@ -63,7 +63,7 @@ export function Navbar() {
               <Link
                 key={href}
                 href={href}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:text-sm ${
                   active
                     ? "bg-[#231F1C] text-[#FFFCF7] shadow-xs"
                     : "text-[#231F1C]/75 hover:bg-[#EFE6D6]"

@@ -1,15 +1,16 @@
 "use client";
 
-import { CheckCircle2, Clock, ShieldCheck, XCircle, Lock } from "lucide-react";
+import { CheckCircle2, Clock, ShieldCheck, XCircle, Lock, Trash2 } from "lucide-react";
 import type { CartData } from "@/lib/api";
 
 interface Props {
   cart: CartData;
   activeBudget?: number | null;
   activeEta?: number | null;
+  onClearCart?: () => void;
 }
 
-export function SafetyReceipt({ cart, activeBudget, activeEta }: Props) {
+export function SafetyReceipt({ cart, activeBudget, activeEta, onClearCart }: Props) {
   const checks = cart.safety_checks || [];
   const allPassed = checks.length > 0 && checks.every((c) => c.passed);
 
@@ -130,6 +131,16 @@ export function SafetyReceipt({ cart, activeBudget, activeEta }: Props) {
               <p className="mt-3 truncate rounded-lg bg-[#FFF8E6] px-2.5 py-1.5 font-mono text-[10px] text-[#805C0A]">
                 Preview ID: {cart.confirmation_id.slice(0, 12)}… (5 min TTL)
               </p>
+            )}
+
+            {onClearCart && (
+              <button
+                type="button"
+                onClick={onClearCart}
+                className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E8DEC9] bg-[#FAF5EC] px-3 py-2 text-xs font-semibold text-[#5E544B] transition hover:border-[#C43E22] hover:bg-[#FCECE7] hover:text-[#C43E22]"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Clear cart
+              </button>
             )}
           </>
         )}

@@ -126,7 +126,12 @@ def build_safety_checks(
         for a in blocked_allergens(d, user.allergens)
     })
     if norm_user_allergens:
-        label = ", ".join(norm_user_allergens)
+        pretty = {
+            "peanut": "peanuts",
+            "tree_nut": "tree nuts",
+            "egg": "eggs",
+        }
+        label = ", ".join(pretty.get(a, a.replace("_", " ")) for a in norm_user_allergens)
         checks.append({
             "key": "allergens",
             "label": f"No {label}",

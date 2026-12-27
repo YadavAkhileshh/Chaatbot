@@ -353,9 +353,16 @@ export default function Home() {
 
   const stageIdx = activeOrder ? ORDER_STAGES.indexOf(activeOrder.status) : -1;
 
+  async function clearCartOnly() {
+    if (token) {
+      await apiFetch("/api/cart", { method: "DELETE", token }).catch(() => {});
+    }
+    setCart({ items: [], total: 0 });
+  }
+
   return (
-    <main className="mx-auto grid max-w-6xl gap-6 p-4 md:grid-cols-[1fr_330px] md:p-6">
-      <section className="flex h-[calc(100vh-112px)] min-h-[560px] flex-col rounded-3xl border border-[#E8DEC9] bg-[#FFFCF7] p-4 shadow-[0_10px_30px_-20px_rgba(35,31,28,0.22)] md:p-6">
+    <main className="mx-auto grid max-w-6xl gap-5 overflow-x-hidden p-3 sm:p-4 md:grid-cols-[1fr_330px] md:gap-6 md:p-6">
+      <section className="flex h-[70vh] min-h-[420px] min-w-0 flex-col rounded-2xl border border-[#E8DEC9] bg-[#FFFCF7] p-3.5 shadow-[0_10px_30px_-20px_rgba(35,31,28,0.22)] sm:rounded-3xl sm:p-4 md:h-[calc(100vh-112px)] md:min-h-[560px] md:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE6D6] pb-3.5">
           <div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-[#231F1C]">
@@ -662,7 +669,12 @@ export default function Home() {
         </div>
       </section>
 
-      <SafetyReceipt cart={cart} activeBudget={activeBudget} activeEta={activeEta} />
+      <SafetyReceipt
+        cart={cart}
+        activeBudget={activeBudget}
+        activeEta={activeEta}
+        onClearCart={() => void clearCartOnly()}
+      />
     </main>
   );
 }

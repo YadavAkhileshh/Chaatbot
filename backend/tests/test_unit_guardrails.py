@@ -8,6 +8,9 @@ from app.agent import (
     clean_reply,
     detect_language,
     extract_constraints,
+    format_cart_budget_conflict,
+    is_clear_cart_yes,
+    is_keep_cart,
     needs_auto_preview,
     summary,
 )
@@ -299,3 +302,30 @@ def test_auto_preview_and_over_budget_warning_in_preview():
     assert "above your default profile budget" in text
     assert "above ₹2,000" in text
     assert "Reply yes to place the order." in text
+
+
+def test_cart_budget_conflict_reply_and_confirmation():
+    cart = {
+        "items": [{"quantity": 10, "name": "Mysore Masala Dosa (Regular)", "price": 272}],
+        "total": 2720,
+    }
+    err = "Error executing tool add_to_cart: Adding 1 × Pav Bhaji brings the cart to ₹2858, which exceeds your ₹300 limit by ₹2558"
+    reply = format_cart_budget_conflict(cart, err, active_budget=300)
+    assert "10 × Mysore Masala Dosa (Regular)" in reply
+    assert "₹2,720" in reply
+    assert "₹2,858" in reply
+    assert "₹300" in reply
+    assert "clear the cart or keep it" in reply.lower()
+    # Must never expose tool names, raw error text, or invented excuses
+    assert "add_to_cart" not in reply
+    assert "error executing tool" not in reply.lower()
+    assert "delivery charge" not in reply.lower()
+    assert "pricing conflict" not in reply.lower()
+
+    assert is_clear_cart_yes("yes") is True
+    assert is_clear_cart_yes("clear cart") is True
+    assert is_clear_cart_yes("clear it") is True
+    assert is_clear_cart_yes("keep it") is False
+    assert is_keep_cart("keep it") is True
+    assert is_keep_cart("no") is True
+    assert is_clear_cart_yes("order something else") is False
