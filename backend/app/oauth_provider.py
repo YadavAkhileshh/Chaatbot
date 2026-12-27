@@ -27,7 +27,11 @@ from app.auth import digest
 from app.db import engine
 from app.models import OAuthAuthCode, OAuthClient, OAuthRefreshToken, Token
 
-BASE = os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+BASE = (
+    os.getenv("PUBLIC_URL")
+    or os.getenv("RENDER_EXTERNAL_URL")
+    or "http://localhost:8000"
+).strip().rstrip("/")
 ACCESS_TTL_SECONDS = 3600
 REFRESH_TTL_SECONDS = 30 * 24 * 3600
 CODE_TTL_SECONDS = 300

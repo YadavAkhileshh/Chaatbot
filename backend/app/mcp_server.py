@@ -17,7 +17,11 @@ from app.oauth_provider import TwiggyOAuthProvider
 from app.services import catalog, orders
 from app.services.metrics import record_metric
 
-BASE = os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+BASE = (
+    os.getenv("PUBLIC_URL")
+    or os.getenv("RENDER_EXTERNAL_URL")
+    or "http://localhost:8000"
+).strip().rstrip("/")
 
 mcp = MCPServer(
     "Chaatbot",

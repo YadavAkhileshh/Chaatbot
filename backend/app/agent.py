@@ -35,8 +35,8 @@ def get_llm() -> genai.Client:
     if _llm is None:
         _llm = genai.Client()
     return _llm
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-MCP_URL = os.getenv("MCP_URL", "http://localhost:8000/mcp")
+MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+MCP_URL = (os.getenv("MCP_URL") or f"http://127.0.0.1:{os.getenv('PORT', '8000')}/mcp").strip()
 
 # Kept in memory per bearer token for demo/eval sessions (capped + TTL).
 sessions: dict[str, dict] = {}
