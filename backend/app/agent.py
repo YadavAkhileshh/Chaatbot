@@ -37,7 +37,7 @@ def get_llm() -> genai.Client:
     return _llm
 MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
 GROQ_API_KEY = (os.getenv("GROQ_API_KEY") or "").strip()
-GROQ_MODEL = (os.getenv("GROQ_MODEL") or "llama-3.3-70b-versatile").strip()
+GROQ_MODEL = (os.getenv("GROQ_MODEL") or "openai/gpt-oss-20b").strip()
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MCP_URL = (os.getenv("MCP_URL") or f"http://127.0.0.1:{os.getenv('PORT', '8000')}/mcp").strip()
 
@@ -78,14 +78,9 @@ YES_PHRASES = {
 }
 NO_PHRASES = {"no", "cancel", "nope", "nahi", "mat karo", "stop"}
 
-PROMPT = """You are Chaatbot, a warm, natural food ordering assistant who speaks English and Hinglish.
-Match the user's language: reply in natural English when the user writes in English, and in casual Hinglish only when the user writes in Hinglish.
+PROMPT_BASE = """You are Chaatbot, a warm, natural food ordering assistant.
 Talk like a real friend helping someone pick food over chat. Keep replies short and conversational.
 CRITICAL: NEVER use markdown or lists. No asterisks (* or **), no numbered lists (1. 2.), no bullet symbols, no hashtags, no backticks, no parenthetical "(Spice: 3/5)" labels.
-Good Hinglish example:
-"Under ₹300 mein kuch badhiya spicy options hain. Urban Junction 109 se Pav Bhaji Special ₹138 ka mil jayega, ya Pani Puri Regular ₹92 ki. Aur teekha chahiye toh Royal Co 19 ka Schezwan Fried Rice ₹228 ka mast rahega, ya Sweet Corner 85 se Mysore Masala Dosa ₹272. Kaun sa add karun?"
-Good English example:
-"Here are a few tasty options under ₹300. Urban Junction 109 has Pav Bhaji Special for ₹138, Royal Co 19 has spicy Schezwan Fried Rice for ₹228, and Sweet Corner 85 has Mysore Masala Dosa for ₹272. Which one sounds good?"
 
 Always use the MCP tools; never invent dishes, prices, ratings, or restaurant statuses.
 Never claim a restaurant is closed or open unless tool output shows it.
@@ -95,11 +90,53 @@ Rules:
 1. If the user's request is too vague to act on (e.g. "something nice", "make it two" with nothing in the cart or conversation), ask ONE short clarifying question. Do not call search_restaurants for vague greetings or empty "make it two".
 2. Otherwise call search_restaurants (use query for specific dishes or restaurant names like "prawn curry", "paneer biryani", "egg fried rice", "Dosa Junction 7").
 3. If a requested dish breaks the user's diet or allergies, clearly explain that it's blocked for their safety and suggest safe alternatives from tool results (if any). Never add an unsafe dish.
-4. When the user specifies a spending cap (e.g. "under 300"), pass max_price to search_restaurants AND max_budget to add_to_cart and preview_order so code enforces the total.
+4. Budget and ETA limits are controlled by server code. Do NOT invent or reuse max_budget, max_price, or max_eta from earlier messages unless the server lists an active cap below.
 5. When search_restaurants returns 0 matches and includes negotiation, explain clearly what blocked the search and offer the smallest safe adjustment (price, ETA, or spice) WITHOUT ever relaxing diet or allergy rules.
-6. When the cart is ready, call preview_order. You cannot place orders yourself — wait for the user to reply yes.
+6. Whenever the user asks to order a dish and add_to_cart succeeds, ALWAYS call preview_order in the same turn — even if over_budget is true (above the user's default profile budget). Do NOT ask "proceed anyway?" as a separate question; the preview already warns about the default budget and handles the ₹2,000 double confirmation. Only stop without preview_order if add_to_cart failed (explicit budget/ETA cap, allergen, diet, or closed restaurant).
 7. To replace a dish, remove it with a negative quantity, then add the new one.
 8. For preference memory, if the user asks for "my usual" or seems unsure and has past orders, you can reference their past order."""
+
+# Unmistakable Roman Hindi words (no English overlaps like "me", "do", "no", "is", "to").
+HINGLISH_WORDS = {
+    "kuch", "aur", "karo", "chahiye", "chahie", "mein", "hain", "hai", "nahi", "nahin",
+    "haan", "theek", "achha", "accha", "mast", "batao", "bhejo", "mangao", "mangwa",
+    "kaun", "kya", "chatpata", "chatpate", "teekha", "tikha", "thoda", "zyada", "jyada",
+    "kam", "khana", "khane", "dikhao", "dedo", "bhaiya", "yaar", "mat", "ruko",
+    "ek", "bahut", "badhiya", "sasta", "jaldi", "andar", "wala", "wali", "banao",
+    "laao", "lagao", "mera", "meri", "mere", "aap", "tum", "kisko", "kaunsa", "kitna",
+    "kitne", "milega", "mil", "rahega", "rahegi", "jayega", "jayegi", "chalo", "se",
+}
+DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+
+
+def detect_language(message: str) -> str:
+    """Detect whether the latest message is Hinglish/Hindi or English."""
+    if DEVANAGARI_RE.search(message or ""):
+        return "hinglish"
+    tokens = set(re.findall(r"[a-zA-Z]+", (message or "").lower()))
+    # Require either 2+ Hinglish markers or 1 strong marker in a short message
+    hits = tokens & HINGLISH_WORDS
+    if len(hits) >= 2:
+        return "hinglish"
+    if len(hits) == 1 and len(tokens) <= 5:
+        return "hinglish"
+    return "english"
+
+
+def build_language_rule(lang: str) -> str:
+    if lang == "hinglish":
+        return (
+            "\n\nLANGUAGE FOR THIS REPLY: The latest user message is in HINGLISH. "
+            "Reply strictly in casual Hinglish (Roman script), ignoring the language of earlier messages.\n"
+            'Style example: "Under ₹300 mein kuch badhiya spicy options hain. Urban Junction 109 se Pav Bhaji Special ₹138 ka mil jayega, ya Royal Co 19 se Schezwan Fried Rice ₹228. Kaun sa add karun?"'
+        )
+    return (
+        "\n\nLANGUAGE FOR THIS REPLY: The latest user message is in ENGLISH. "
+        "Reply strictly in plain English. Do NOT use any Hindi or Hinglish words "
+        "(no 'hai', 'hain', 'ka', 'ke', 'ki', 'se', 'aur', 'mein', 'kuch', 'karo', 'mast', 'batao', 'phir', 'mil jayega'), "
+        "even if earlier turns, examples, or past orders used Hinglish.\n"
+        'Style example: "Here are a few tasty options under ₹300. Urban Junction 109 has Pav Bhaji Special for ₹138, Royal Co 19 has spicy Schezwan Fried Rice for ₹228, and Sweet Corner 85 has Mysore Masala Dosa for ₹272. Which one sounds good?"'
+    )
 
 
 def clean_reply(text: str) -> str:
@@ -189,7 +226,75 @@ ETA_PATTERN = re.compile(
     r"(?:in|within|under|less than|max)\s*(\d{1,3})\s*(?:min|mins|minutes?)\b",
     re.I,
 )
-CLEAR_BUDGET_PATTERN = re.compile(r"(?:no budget|remove budget|ignore budget|any price)", re.I)
+CLEAR_BUDGET_PATTERN = re.compile(r"(?:no budget|remove budget|ignore budget|any price|no limit|without budget)", re.I)
+CLEAR_ETA_PATTERN = re.compile(r"(?:no time limit|any time|no eta|ignore time|remove time)", re.I)
+
+# Follow-up phrases that continue the current request and KEEP its active budget/ETA caps
+FOLLOWUP_PATTERN = re.compile(
+    r"\b(?:make it|double it|triple it|swap|replace|instead|change (?:it|that|the)|"
+    r"remove (?:it|that|the|one)|less spicy|more spicy|milder|spicier|add (?:it|that|one|another)|"
+    r"one more|ek aur|do kar do|teen kar do|hata do|badal do|kam teekha|zyada teekha|"
+    r"first one|second one|third one|last one|that one|this one|the first|the second|"
+    r"go with|i(?:'ll| will) take|pick the|choose the|same one)\b",
+    re.I,
+)
+
+# Clear markers of a brand-new, unrelated order request that ENDS previous budget/ETA caps
+NEW_REQUEST_PATTERN = re.compile(
+    r"\b(?:for the office|for office|for \d+ people|for everyone|for the team|party|"
+    r"new order|start over|forget that|different order|actually i want|order \d+|"
+    r"i want to order|get me a|find me a|show me|give me a|send me|something else|"
+    r"something spicy|light dinner|light lunch|kuch chatpata|kuch aur)\b",
+    re.I,
+)
+
+
+def is_followup_message(message: str, state: dict) -> bool:
+    text = (message or "").strip()
+    if _is_affirmative(text) or _is_negative(text):
+        return True
+    if FOLLOWUP_PATTERN.search(text):
+        return True
+    if NEW_REQUEST_PATTERN.search(text):
+        return False
+    # Short answer to the assistant's previous clarifying/selection question keeps caps
+    if state.get("awaiting_followup") and len(text.split()) <= 8:
+        return True
+    return False
+
+
+def apply_request_caps(
+    call_name: str,
+    args: dict,
+    active_budget: int | None,
+    active_eta: int | None,
+) -> dict:
+    """Enforce active budget/ETA strictly in code; strip stale caps the model pulled from history."""
+    out = dict(args or {})
+    if call_name == "search_restaurants":
+        if active_budget is not None:
+            out["max_price"] = active_budget
+        else:
+            out.pop("max_price", None)
+        if active_eta is not None:
+            out["max_eta"] = active_eta
+        else:
+            out.pop("max_eta", None)
+    elif call_name == "add_to_cart":
+        if active_budget is not None and out.get("quantity", 1) > 0:
+            out["max_budget"] = active_budget
+        else:
+            out.pop("max_budget", None)
+    elif call_name in ("preview_order", "view_cart"):
+        if active_budget is not None:
+            out["max_budget"] = active_budget
+        else:
+            out.pop("max_budget", None)
+        if active_eta is not None:
+            out["max_eta"] = active_eta
+        else:
+            out.pop("max_eta", None)
+    return out
 
 
 class Chat(BaseModel):
@@ -199,29 +304,78 @@ class Chat(BaseModel):
 
 
 def extract_constraints(message: str, state: dict, body_budget: int | None = None, body_eta: int | None = None):
+    msg = (message or "").strip()
+
+    # Check if this message states an explicit new budget or raise
+    parsed_budget = None
+    for pat in BUDGET_PATTERNS:
+        m = pat.search(msg)
+        if m:
+            parsed_budget = int(m.group(1))
+            break
+
+    raise_budget = None
+    if parsed_budget is None:
+        m2 = RAISE_BUDGET_PATTERN.search(msg)
+        if m2 and state.get("active_budget") is not None:
+            val = int(m2.group(1))
+            if val > state["active_budget"]:
+                raise_budget = val
+
+    m_eta = ETA_PATTERN.search(msg)
+    parsed_eta = int(m_eta.group(1)) if m_eta else None
+
+    explicit_change = (
+        body_budget is not None
+        or body_eta is not None
+        or parsed_budget is not None
+        or parsed_eta is not None
+        or raise_budget is not None
+        or bool(CLEAR_BUDGET_PATTERN.search(msg))
+        or bool(CLEAR_ETA_PATTERN.search(msg))
+    )
+
+    followup = is_followup_message(msg, state)
+
+    # Clear old caps when starting an unrelated new request
+    if not followup and not explicit_change:
+        state["active_budget"] = None
+        state["active_eta"] = None
+    elif parsed_budget is not None or parsed_eta is not None:
+        # A brand-new request with a new limit replaces old limits cleanly
+        if not followup and parsed_budget is not None and parsed_eta is None:
+            state["active_eta"] = None
+        if not followup and parsed_eta is not None and parsed_budget is None:
+            state["active_budget"] = None
+
     if body_budget is not None:
         state["active_budget"] = body_budget
-    elif CLEAR_BUDGET_PATTERN.search(message):
+    elif CLEAR_BUDGET_PATTERN.search(msg):
         state["active_budget"] = None
-    else:
-        for pat in BUDGET_PATTERNS:
-            m = pat.search(message)
-            if m:
-                state["active_budget"] = int(m.group(1))
-                break
-        else:
-            m2 = RAISE_BUDGET_PATTERN.search(message)
-            if m2 and state.get("active_budget") is not None:
-                val = int(m2.group(1))
-                if val > state["active_budget"]:
-                    state["active_budget"] = val
+    elif parsed_budget is not None:
+        state["active_budget"] = parsed_budget
+    elif raise_budget is not None:
+        state["active_budget"] = raise_budget
 
     if body_eta is not None:
         state["active_eta"] = body_eta
-    else:
-        m = ETA_PATTERN.search(message)
-        if m:
-            state["active_eta"] = int(m.group(1))
+    elif CLEAR_ETA_PATTERN.search(msg):
+        state["active_eta"] = None
+    elif parsed_eta is not None:
+        state["active_eta"] = parsed_eta
+
+
+def is_explicit_order_intent(message: str) -> bool:
+    return bool(re.search(r"\b(?:order|mangao|mangwa|place)\b", message or "", re.I))
+
+
+def needs_auto_preview(
+    message: str,
+    cart_added_ok: bool,
+    preview_called: bool,
+) -> bool:
+    """Guarantee a single preview turn after a successful add_to_cart on an order request."""
+    return bool(cart_added_ok and not preview_called and is_explicit_order_intent(message))
 
 
 def format_safety_lines(checks: list[dict]) -> list[str]:
@@ -316,6 +470,7 @@ async def _run_agent_stream(
 
     def save_reply(text: str):
         history.append(types.Content(role="model", parts=[types.Part(text=text)]))
+        state["awaiting_followup"] = text.rstrip().endswith("?")
         return text
 
     # Handle pending preview confirmation deterministically in Python
@@ -357,6 +512,7 @@ async def _run_agent_stream(
             order = result.structured_content
             state.pop("active_budget", None)
             state.pop("active_eta", None)
+            state.pop("awaiting_followup", None)
             yield {"event": "order", "data": order}
             reply = save_reply(
                 f"Order placed! Order id: {order['order_id']} • Total ₹{order['total']} • ETA ~{order['eta_minutes']} min.\n"
@@ -407,7 +563,9 @@ async def _run_agent_stream(
     ]
     allowed = {d.name for d in declarations}
 
-    constraint_note = ""
+    lang = detect_language(message)
+    lang_rule = build_language_rule(lang)
+
     if active_budget is not None or active_eta is not None:
         parts = []
         if active_budget is not None:
@@ -417,8 +575,13 @@ async def _run_agent_stream(
         constraint_note = (
             "\n\nActive request caps (enforced by server code): " + ", ".join(parts) + "."
         )
+    else:
+        constraint_note = (
+            "\n\nActive request caps: NONE. Do NOT pass max_budget, max_price, or max_eta "
+            "from earlier conversation turns."
+        )
 
-    system_text = PROMPT + _user_profile_note(user) + memory_note + constraint_note
+    system_text = PROMPT_BASE + _user_profile_note(user) + memory_note + constraint_note + lang_rule
     config = types.GenerateContentConfig(
         system_instruction=system_text,
         tools=[types.Tool(function_declarations=declarations)],
@@ -427,6 +590,8 @@ async def _run_agent_stream(
     use_groq = False
     groq_messages: list[dict] = []
     groq_tools: list[dict] = []
+    cart_added_ok = False
+    preview_called = False
 
     for _ in range(8):
         if not use_groq:
@@ -460,6 +625,38 @@ async def _run_agent_stream(
             groq_messages.append(msg)
             tool_calls = msg.get("tool_calls") or []
             if not tool_calls:
+                if needs_auto_preview(message, cart_added_ok, preview_called):
+                    p_args = apply_request_caps("preview_order", {}, active_budget, active_eta)
+                    p_res = await mcp.call_tool("preview_order", p_args)
+                    p_failed = bool(p_res.is_error)
+                    p_text = p_res.content[0].text if p_res.content else ""
+                    p_sc = getattr(p_res, "structured_content", None)
+                    p_step = {"tool": "preview_order", "args": p_args, "error": p_failed, "detail": p_text[:200] if p_failed else None}
+                    trace.append(p_step)
+                    yield {"event": "step", "data": p_step}
+                    if not p_failed and p_sc:
+                        state["pending"] = p_sc
+                        reply = save_reply(summary(p_sc))
+                        yield {"event": "preview", "data": p_sc}
+                        yield {"event": "text", "data": {"delta": reply}}
+                        yield {
+                            "event": "done",
+                            "data": {
+                                "reply": reply,
+                                "trace": trace,
+                                "negotiation": negotiation,
+                                "provider": "groq",
+                                "active_budget": active_budget,
+                                "active_eta": active_eta,
+                                "latency_ms": round((time.perf_counter() - t0) * 1000),
+                                "usage": {
+                                    "input_tokens": in_tokens,
+                                    "output_tokens": out_tokens,
+                                    "cost_usd": round(_estimate_cost(GROQ_MODEL, in_tokens, out_tokens), 6),
+                                },
+                            },
+                        }
+                        return
                 reply = clean_reply(msg.get("content") or "Sorry, could you say that again?")
                 save_reply(reply)
                 words = reply.split(" ")
@@ -493,16 +690,7 @@ async def _run_agent_stream(
                     args = json.loads(fn.get("arguments") or "{}")
                 except json.JSONDecodeError:
                     args = {}
-                if call_name in ("add_to_cart", "preview_order", "view_cart") and active_budget is not None:
-                    if args.get("quantity", 1) > 0:
-                        args.setdefault("max_budget", active_budget)
-                if call_name in ("preview_order", "view_cart") and active_eta is not None:
-                    args.setdefault("max_eta", active_eta)
-                if call_name == "search_restaurants":
-                    if active_budget is not None and args.get("max_price") is None:
-                        args["max_price"] = active_budget
-                    if active_eta is not None and args.get("max_eta") is None:
-                        args["max_eta"] = active_eta
+                args = apply_request_caps(call_name, args, active_budget, active_eta)
 
                 if call_name in allowed:
                     result = await mcp.call_tool(call_name, args)
@@ -511,6 +699,9 @@ async def _run_agent_stream(
                     sc = getattr(result, "structured_content", None)
                     if call_name == "preview_order" and not failed and sc:
                         preview = sc
+                        preview_called = True
+                    if call_name == "add_to_cart" and not failed and args.get("quantity", 1) > 0:
+                        cart_added_ok = True
                     if call_name == "search_restaurants" and not failed and sc and sc.get("negotiation"):
                         negotiation = sc["negotiation"]
                         yield {"event": "negotiation", "data": {"items": negotiation, "blocked_reason": sc.get("blocked_reason")}}
@@ -562,7 +753,40 @@ async def _run_agent_stream(
         history.append(candidate.content)
 
         if not response.function_calls:
+            if needs_auto_preview(message, cart_added_ok, preview_called):
+                p_args = apply_request_caps("preview_order", {}, active_budget, active_eta)
+                p_res = await mcp.call_tool("preview_order", p_args)
+                p_failed = bool(p_res.is_error)
+                p_text = p_res.content[0].text if p_res.content else ""
+                p_sc = getattr(p_res, "structured_content", None)
+                p_step = {"tool": "preview_order", "args": p_args, "error": p_failed, "detail": p_text[:200] if p_failed else None}
+                trace.append(p_step)
+                yield {"event": "step", "data": p_step}
+                if not p_failed and p_sc:
+                    state["pending"] = p_sc
+                    reply = save_reply(summary(p_sc))
+                    yield {"event": "preview", "data": p_sc}
+                    yield {"event": "text", "data": {"delta": reply}}
+                    yield {
+                        "event": "done",
+                        "data": {
+                            "reply": reply,
+                            "trace": trace,
+                            "negotiation": negotiation,
+                            "provider": "gemini",
+                            "active_budget": active_budget,
+                            "active_eta": active_eta,
+                            "latency_ms": round((time.perf_counter() - t0) * 1000),
+                            "usage": {
+                                "input_tokens": in_tokens,
+                                "output_tokens": out_tokens,
+                                "cost_usd": round(_estimate_cost(MODEL, in_tokens, out_tokens), 6),
+                            },
+                        },
+                    }
+                    return
             reply = clean_reply(response.text or "Sorry, could you say that again?")
+            state["awaiting_followup"] = reply.rstrip().endswith("?")
             # Stream reply in readable chunks for smooth UX
             words = reply.split(" ")
             for idx in range(0, len(words), 4):
@@ -590,18 +814,7 @@ async def _run_agent_stream(
         parts = []
         preview = None
         for call in response.function_calls:
-            args = dict(call.args or {})
-            # Enforce active request budget/ETA caps in code on tool calls!
-            if call.name in ("add_to_cart", "preview_order", "view_cart") and active_budget is not None:
-                if args.get("quantity", 1) > 0:
-                    args.setdefault("max_budget", active_budget)
-            if call.name in ("preview_order", "view_cart") and active_eta is not None:
-                args.setdefault("max_eta", active_eta)
-            if call.name == "search_restaurants":
-                if active_budget is not None and args.get("max_price") is None:
-                    args["max_price"] = active_budget
-                if active_eta is not None and args.get("max_eta") is None:
-                    args["max_eta"] = active_eta
+            args = apply_request_caps(call.name, dict(call.args or {}), active_budget, active_eta)
 
             if call.name in allowed:
                 result = await mcp.call_tool(call.name, args)
@@ -610,6 +823,9 @@ async def _run_agent_stream(
                 sc = getattr(result, "structured_content", None)
                 if call.name == "preview_order" and not failed and sc:
                     preview = sc
+                    preview_called = True
+                if call.name == "add_to_cart" and not failed and args.get("quantity", 1) > 0:
+                    cart_added_ok = True
                 if call.name == "search_restaurants" and not failed and sc:
                     if sc.get("negotiation"):
                         negotiation = sc["negotiation"]

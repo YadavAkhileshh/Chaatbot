@@ -150,6 +150,8 @@ export default function Home() {
     let active = true;
     const existing = getToken();
     if (!existing) return;
+    // Start a fresh chat session on page refresh so stale conversation caps never persist
+    apiFetch("/api/chat/reset", { method: "POST", token: existing }).catch(() => {});
     Promise.all([
       apiFetch<UserProfile>("/api/me", { token: existing }),
       apiFetch<CartData>("/api/cart", { token: existing }),
@@ -405,9 +407,9 @@ export default function Home() {
                 variant="outline"
                 size="sm"
                 onClick={resetChat}
-                className="h-7 rounded-full px-2 text-xs"
+                className="h-7 rounded-full px-2.5 text-xs"
               >
-                <RotateCcw className="mr-1 h-3 w-3" /> Reset
+                <RotateCcw className="mr-1 h-3 w-3" /> New chat
               </Button>
             )}
           </div>

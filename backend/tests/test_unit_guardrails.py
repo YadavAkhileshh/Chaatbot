@@ -2,7 +2,15 @@
 
 from types import SimpleNamespace
 
-from app.agent import clean_reply, extract_constraints
+from app.agent import (
+    apply_request_caps,
+    build_language_rule,
+    clean_reply,
+    detect_language,
+    extract_constraints,
+    needs_auto_preview,
+    summary,
+)
 from app.services.catalog import _negotiate
 from app.services.safety import (
     blocked_allergens,
@@ -179,3 +187,115 @@ def test_clean_reply_strips_markdown():
     assert "Sweet Corner 85 (South Indian)" in cleaned
     assert "Masala Dosa (Large) – ₹272" in cleaned
     assert "Pav Bhaji (Special) – ₹138" in cleaned
+
+
+def test_cap_scoping_clears_on_new_request_and_keeps_on_followups():
+    state: dict = {}
+    extract_constraints("Something spicy under ₹300 in 30 minutes", state)
+    assert state["active_budget"] == 300
+    assert state["active_eta"] == 30
+
+    # Follow-up keeps both caps
+    extract_constraints("make it two", state)
+    assert state["active_budget"] == 300
+    assert state["active_eta"] == 30
+
+    # Swap follow-up keeps both caps
+    extract_constraints("swap it for something less spicy", state)
+    assert state["active_budget"] == 300
+    assert state["active_eta"] == 30
+
+    # Answering a clarifying question keeps both caps
+    state["awaiting_followup"] = True
+    extract_constraints("South Indian dosa", state)
+    assert state["active_budget"] == 300
+    assert state["active_eta"] == 30
+
+    # Unrelated new order clears both caps in code
+    extract_constraints("Order 10 Mysore Masala Dosas for the office", state)
+    assert state["active_budget"] is None
+    assert state["active_eta"] is None
+
+    # Setting a cap then starting another request with a new cap replaces old limits
+    extract_constraints("Something spicy under ₹300 in 30 minutes", state)
+    extract_constraints("Get me a light dinner under ₹500", state)
+    assert state["active_budget"] == 500
+    assert state["active_eta"] is None
+
+
+def test_apply_request_caps_strips_stale_model_caps_and_overrides_active():
+    # When active caps are None, stale model args from chat history MUST be stripped
+    assert apply_request_caps(
+        "add_to_cart",
+        {"dish_id": "D0001", "quantity": 10, "max_budget": 300},
+        active_budget=None,
+        active_eta=None,
+    ) == {"dish_id": "D0001", "quantity": 10}
+    assert apply_request_caps(
+        "search_restaurants",
+        {"query": "dosa", "max_price": 300, "max_eta": 30},
+        active_budget=None,
+        active_eta=None,
+    ) == {"query": "dosa"}
+    assert apply_request_caps(
+        "preview_order",
+        {"max_budget": 300, "max_eta": 30},
+        active_budget=None,
+        active_eta=None,
+    ) == {}
+
+    # When active caps are set, code overrides whatever the model passed
+    assert apply_request_caps(
+        "add_to_cart",
+        {"dish_id": "D0001", "quantity": 2, "max_budget": 999},
+        active_budget=300,
+        active_eta=30,
+    ) == {"dish_id": "D0001", "quantity": 2, "max_budget": 300}
+    assert apply_request_caps(
+        "preview_order",
+        {"max_budget": 999},
+        active_budget=300,
+        active_eta=25,
+    ) == {"max_budget": 300, "max_eta": 25}
+
+
+def test_language_detection_and_rules():
+    assert detect_language("Something spicy under ₹300 in 30 minutes") == "english"
+    assert detect_language("Order 10 Mysore Masala Dosas for the office") == "english"
+    assert detect_language("Do you have anything spicy for me?") == "english"
+    assert detect_language("Kuch chatpata aur spicy order karo under 300") == "hinglish"
+    assert detect_language("Ek dosa bhejo") == "hinglish"
+    assert detect_language("मुझे डोसा चाहिए") == "hinglish"
+
+    eng_rule = build_language_rule("english")
+    hin_rule = build_language_rule("hinglish")
+    assert "strictly in plain English" in eng_rule
+    assert "mil jayega" in eng_rule or "HINGLISH" not in eng_rule.split("even if")[0]
+    assert "casual Hinglish" in hin_rule
+    assert "Pav Bhaji Special" in hin_rule
+
+
+def test_auto_preview_and_over_budget_warning_in_preview():
+    # Explicit order request with successful add_to_cart but no preview_order -> auto-preview
+    assert needs_auto_preview("Order 10 Mysore Masala Dosas for the office", True, False) is True
+    # Already previewed -> do not preview twice
+    assert needs_auto_preview("Order 10 Mysore Masala Dosas for the office", True, True) is False
+    # Failed add_to_cart (e.g. explicit cap or allergen blocked) -> never auto-preview
+    assert needs_auto_preview("Order something under 300", False, False) is False
+    # Non-order browse query -> do not auto-preview
+    assert needs_auto_preview("Something spicy under 300", True, False) is False
+
+    # Preview summary warns inline about default budget AND >₹2,000 double confirm
+    text = summary({
+        "restaurant_name": "Sweet Corner 85",
+        "items": [{"quantity": 10, "name": "Mysore Masala Dosa", "price": 272}],
+        "total": 2720,
+        "budget": 500,
+        "eta_minutes": 25,
+        "over_budget": True,
+        "needs_high_value_confirmation": True,
+        "safety_checks": [],
+    })
+    assert "above your default profile budget" in text
+    assert "above ₹2,000" in text
+    assert "Reply yes to place the order." in text

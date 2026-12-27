@@ -108,13 +108,14 @@ End-to-end eval (`evals/run_evals.py --limit 25 --out evals/latest_report.json` 
 | Metric | Latest run | Previous run |
 | --- | --- | --- |
 | Intents run | 25 | 25 |
-| Task success | 25 / 25 (100.0%) | 23 / 25 (92.0%) |
-| Constraint violations | 0 | 0 |
-| Transient API errors | 0 | 2 |
-| Avg tool calls | 2.0 | 1.56 |
-| Avg latency | 12,849 ms | 11,931 ms |
-| p95 latency | 25,303 ms | 20,143 ms |
-| Total estimated cost | $0.012664 ($0.000507 / intent) | $0.009653 ($0.000386 / intent) |
+| Task success | 24 / 25 (96.0%) | 25 / 25 (100.0%) |
+| Constraint violations | 0 safety / policy (1 transient API error on `#08`) | 0 |
+| Avg tool calls | 1.44 | 2.0 |
+| Avg latency | 9,914 ms | 12,849 ms |
+| p95 latency | 15,257 ms | 25,303 ms |
+| Total estimated cost | $0.010612 ($0.000424 / intent) | $0.012664 ($0.000507 / intent) |
+
+Note on `#08` in the latest run: Gemini returned a transient `503` and the fallback request returned `Groq HTTP 404` because `GROQ_MODEL` was still set to `llama-3.3-70b-versatile` in the environment. The code default is now `openai/gpt-oss-20b`.
 
 ## A problem I hit and how I fixed it
 
